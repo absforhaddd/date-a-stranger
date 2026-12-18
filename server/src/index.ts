@@ -276,7 +276,7 @@ const server = Bun.serve<ClientData>({
         {
           online: clients.size,
           at: Math.floor(Date.now() / 1000),
-          v: "1.0.0",
+          v: "1.1.0",
         },
         { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
       );
@@ -412,6 +412,20 @@ const server = Bun.serve<ClientData>({
           const found = getPeer(ws);
           if (!found || !m.id) return;
           sendJSON(found.peer, { t: "photo_opened", id: String(m.id) });
+          break;
+        }
+
+        case "photo_capture_warn": {
+          const found = getPeer(ws);
+          if (!found) return;
+          sendJSON(found.peer, { t: "photo_capture_warn" });
+          break;
+        }
+
+        case "unsend": {
+          const found = getPeer(ws);
+          if (!found || !m.id) return;
+          sendJSON(found.peer, { t: "unsend", id: String(m.id) });
           break;
         }
 
@@ -678,5 +692,5 @@ const server = Bun.serve<ClientData>({
 });
 
 console.log(
-  `[Date-a-Stranger] v1.0.0 Production Server listening on http://0.0.0.0:${server.port} (frontend=${HAS_FRONTEND}, db=${DB_PATH})`
+  `[Date-a-Stranger] v1.1.0 Production Server listening on http://0.0.0.0:${server.port} (frontend=${HAS_FRONTEND}, db=${DB_PATH})`
 );

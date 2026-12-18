@@ -1,8 +1,8 @@
-/* Date-a-Stranger: Cross-Device Push-to-Talk Voice Notes (Mobile + PC Parity, Phase 2).
-   - Codec negotiation: Opus (WebM/Ogg) on Chrome/Firefox/Edge/Android + automatic MP4/AAC fallback on Safari/iOS.
-   - Real-time waveform peak sampling via Web Audio AnalyserNode (28 normalized bars).
-   - Mobile: press-and-hold mic, slide left to cancel, slide up to lock hands-free.
-   - PC: single-click to record/send (no mouse holding) + Ctrl+M hotkey. */
+/* Date-a-Stranger v1.1: Cross-Device Push-to-Talk Voice Notes (Mobile + PC Parity).
+   - Single shared <audio> element + automatic Web Audio API (decodeAudioData) fallback so EVERY voice note
+     (1st, 2nd, 3rd, ... 100th) plays reliably on Android Chrome, iOS Safari, and Desktop.
+   - Clean single-chunk MediaRecorder capture (mr.start()) for valid WebM/MP4 headers every time.
+   - Enlarged 42px play target with full touch/click isolation from bubble reactions. */
 (function () {
   "use strict";
 
@@ -11,9 +11,53 @@
   var TARGET_BITRATE = 24000;  // 24 kbps Opus/AAC (~3 KB/sec)
   var BAR_COUNT = 28;
 
-  var activeAudio = null;
-  var activePlayerReset = null;
+  // Single shared HTMLAudioElement to prevent Android Chrome MediaPlayer pool lockouts
+  var sharedAudio = null;
+  var playbackCtx = null;
+  var activeWebSource = null;
+  var activeRaf = 0;
+  var activePlayer = null; // { id, resetVisual, setPlaying, updateProgress }
   var blobUrls = [];
+
+  function getSharedAudio() {
+    if (!sharedAudio) {
+      sharedAudio = document.createElement("audio");
+      sharedAudio.preload = "auto";
+      sharedAudio.setAttribute("playsinline", "");
+    }
+    return sharedAudio;
+  }
+
+  function getPlaybackCtx() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!playbackCtx) playbackCtx = new Ctx();
+    if (playbackCtx.state === "suspended") {
+      try { playbackCtx.resume(); } catch (e) {}
+    }
+    return playbackCtx;
+  }
+
+  function stopAnyPlayback() {
+    cancelAnimationFrame(activeRaf);
+    activeRaf = 0;
+    if (activeWebSource) {
+      try { activeWebSource.onended = null; activeWebSource.stop(); } catch (e) {}
+      activeWebSource = null;
+    }
+    if (sharedAudio) {
+      try {
+        sharedAudio.pause();
+        sharedAudio.ontimeupdate = null;
+        sharedAudio.onended = null;
+        sharedAudio.onerror = null;
+      } catch (e) {}
+    }
+    if (activePlayer) {
+      activePlayer.resetVisual();
+      activePlayer = null;
+    }
+  }
 
   function pickMimeType() {
     if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
@@ -72,7 +116,7 @@
     var rawPeaks = [];
     var startAt = 0;
     var tickT = 0;
-    var audioCtx = null;
+    var meterCtx = null;
     var analyser = null;
     var meterBuf = null;
     var mime = "";
@@ -83,9 +127,9 @@
         stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
         stream = null;
       }
-      if (audioCtx) {
-        try { audioCtx.close(); } catch (e) {}
-        audioCtx = null;
+      if (meterCtx) {
+        try { meterCtx.close(); } catch (e) {}
+        meterCtx = null;
         analyser = null;
       }
     }
@@ -97,6 +141,7 @@
         return Promise.resolve(false);
       }
 
+      stopAnyPlayback();
       cancelled = false;
       return navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
@@ -110,13 +155,12 @@
         rawPeaks = [];
         mime = pickMimeType();
 
-        // Live amplitude metering for waveform
         try {
           var Ctx = window.AudioContext || window.webkitAudioContext;
           if (Ctx) {
-            audioCtx = new Ctx();
-            var src = audioCtx.createMediaStreamSource(stream);
-            analyser = audioCtx.createAnalyser();
+            meterCtx = new Ctx();
+            var src = meterCtx.createMediaStreamSource(stream);
+            analyser = meterCtx.createAnalyser();
             analyser.fftSize = 256;
             src.connect(analyser);
             meterBuf = new Uint8Array(analyser.frequencyBinCount);
@@ -146,14 +190,16 @@
           stopTracks();
 
           if (wasCancelled || elapsed < MIN_DURATION_MS || !recordedChunks.length) {
-            onCancel(elapsed < MIN_DURATION_MS && !wasCancelled ? "Hold or record a bit longer." : "");
+            onCancel(elapsed < MIN_DURATION_MS && !wasCancelled ? "Hold a little longer to record." : "");
             return;
           }
-          var blob = new Blob(recordedChunks, { type: recordedMime });
+          // Strip codec suffix for broader <audio> compatibility while preserving container type
+          var cleanMime = recordedMime.split(";")[0] || "audio/webm";
+          var blob = new Blob(recordedChunks, { type: cleanMime });
           var durSec = Math.max(1, Math.round(elapsed / 1000));
           onComplete({
             blob: blob,
-            mime: recordedMime,
+            mime: cleanMime,
             dur: durSec,
             peaks: downsamplePeaks(recordedPeaks, BAR_COUNT)
           });
@@ -161,7 +207,8 @@
 
         recording = true;
         startAt = Date.now();
-        mr.start(250);
+        // Single clean container output (avoids fragmented WebM cluster bugs on Android Chrome)
+        mr.start();
         onStart();
 
         tickT = setInterval(function () {
@@ -187,9 +234,9 @@
         recording = false;
         stopTracks();
         if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
-          onError("Microphone access denied. Allow mic permission to send voice notes.");
+          onError("Microphone permission denied.");
         } else if (err && err.name === "NotFoundError") {
-          onError("No microphone found on this device.");
+          onError("No microphone found.");
         } else {
           onError("Could not start microphone.");
         }
@@ -218,13 +265,19 @@
     };
   }
 
-  /* ---------- Inline Waveform Player Component ---------- */
+  /* ---------- Inline Waveform Player Component (Shared Audio + WebAudio Fallback) ---------- */
+  var playerSeq = 0;
+
   function createPlayerEl(blob, durSec, peaks) {
+    var pid = ++playerSeq;
     var url = URL.createObjectURL(blob);
     blobUrls.push(url);
 
     var wrap = document.createElement("div");
     wrap.className = "voice-player";
+
+    // Prevent tapping/touching inside the voice player from triggering the bubble reaction bar
+    wrap.addEventListener("click", function (e) { e.stopPropagation(); });
 
     var playBtn = document.createElement("button");
     playBtn.type = "button";
@@ -269,90 +322,175 @@
     wrap.appendChild(wave);
     wrap.appendChild(meta);
 
-    var audio = null;
     var rates = [1, 1.5, 2];
     var rateIdx = 0;
+    var isPlaying = false;
+    var seekRatio = 0;
 
     function paintProgress(ratio) {
-      var lit = Math.round(ratio * bars.length);
+      var r = Math.max(0, Math.min(1, ratio || 0));
+      var lit = Math.round(r * bars.length);
       for (var k = 0; k < bars.length; k++) {
         bars[k].classList.toggle("is-lit", k < lit);
       }
-      wave.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+      wave.setAttribute("aria-valuenow", String(Math.round(r * 100)));
     }
 
     function resetVisual() {
+      isPlaying = false;
+      seekRatio = 0;
       playBtn.textContent = "▶";
       wrap.classList.remove("is-playing");
       paintProgress(0);
       timeEl.textContent = formatDur(durSec);
     }
 
-    function ensureAudio() {
-      if (audio) return audio;
-      audio = new Audio(url);
-      audio.preload = "metadata";
-      audio.playbackRate = rates[rateIdx];
-      audio.addEventListener("timeupdate", function () {
-        var total = (audio.duration && isFinite(audio.duration)) ? audio.duration : (durSec || 1);
-        var ratio = Math.min(1, audio.currentTime / total);
-        paintProgress(ratio);
-        timeEl.textContent = formatDur(audio.currentTime);
-      });
-      audio.addEventListener("ended", function () {
+    function playViaWebAudio(startRatio) {
+      var ctx = getPlaybackCtx();
+      if (!ctx || !blob) {
         resetVisual();
-        if (activeAudio === audio) { activeAudio = null; activePlayerReset = null; }
+        return;
+      }
+      blob.arrayBuffer().then(function (arr) {
+        return ctx.decodeAudioData(arr.slice(0));
+      }).then(function (decoded) {
+        if (!activePlayer || activePlayer.id !== pid) return;
+        var src = ctx.createBufferSource();
+        src.buffer = decoded;
+        src.playbackRate.value = rates[rateIdx];
+        src.connect(ctx.destination);
+
+        var total = decoded.duration || durSec || 1;
+        var offset = Math.max(0, Math.min(total - 0.05, (startRatio || 0) * total));
+        var startedAt = ctx.currentTime;
+        activeWebSource = src;
+        isPlaying = true;
+        playBtn.textContent = "⏸";
+        wrap.classList.add("is-playing");
+
+        src.onended = function () {
+          if (activeWebSource === src) activeWebSource = null;
+          if (activePlayer && activePlayer.id === pid) {
+            cancelAnimationFrame(activeRaf);
+            activePlayer = null;
+            resetVisual();
+          }
+        };
+
+        src.start(0, offset);
+
+        function tick() {
+          if (!activePlayer || activePlayer.id !== pid || !isPlaying) return;
+          var pos = offset + (ctx.currentTime - startedAt) * rates[rateIdx];
+          var ratio = Math.min(1, pos / total);
+          paintProgress(ratio);
+          timeEl.textContent = formatDur(pos);
+          if (ratio < 1) activeRaf = requestAnimationFrame(tick);
+        }
+        activeRaf = requestAnimationFrame(tick);
+      }).catch(function () {
+        if (activePlayer && activePlayer.id === pid) activePlayer = null;
+        resetVisual();
       });
-      return audio;
+    }
+
+    function startPlay(startRatio) {
+      stopAnyPlayback();
+      activePlayer = { id: pid, resetVisual: resetVisual };
+
+      var a = getSharedAudio();
+      a.src = url;
+      a.playbackRate = rates[rateIdx];
+      try { a.load(); } catch (e) {}
+
+      a.ontimeupdate = function () {
+        if (!activePlayer || activePlayer.id !== pid) return;
+        var total = (a.duration && isFinite(a.duration) && a.duration > 0) ? a.duration : (durSec || 1);
+        var ratio = Math.min(1, a.currentTime / total);
+        paintProgress(ratio);
+        timeEl.textContent = formatDur(a.currentTime);
+      };
+
+      a.onended = function () {
+        if (activePlayer && activePlayer.id === pid) {
+          activePlayer = null;
+          resetVisual();
+        }
+      };
+
+      a.onerror = function () {
+        if (activePlayer && activePlayer.id === pid) {
+          playViaWebAudio(startRatio);
+        }
+      };
+
+      var playPromise = a.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise.then(function () {
+          if (!activePlayer || activePlayer.id !== pid) {
+            try { a.pause(); } catch (x) {}
+            return;
+          }
+          isPlaying = true;
+          playBtn.textContent = "⏸";
+          wrap.classList.add("is-playing");
+          if (startRatio && startRatio > 0) {
+            var total = (a.duration && isFinite(a.duration) && a.duration > 0) ? a.duration : (durSec || 1);
+            try { a.currentTime = startRatio * total; } catch (x) {}
+          }
+        }).catch(function () {
+          // Automatic Web Audio fallback when Android <audio>.play() fails on WebM blobs
+          if (activePlayer && activePlayer.id === pid) {
+            playViaWebAudio(startRatio);
+          }
+        });
+      }
     }
 
     playBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      var a = ensureAudio();
-      if (!a.paused) {
-        a.pause();
-        playBtn.textContent = "▶";
-        wrap.classList.remove("is-playing");
+      if (activePlayer && activePlayer.id === pid && isPlaying) {
+        stopAnyPlayback();
         return;
       }
-      if (activeAudio && activeAudio !== a) {
-        try { activeAudio.pause(); activeAudio.currentTime = 0; } catch (x) {}
-        if (activePlayerReset) activePlayerReset();
-      }
-      activeAudio = a;
-      activePlayerReset = resetVisual;
-      a.play().then(function () {
-        playBtn.textContent = "⏸";
-        wrap.classList.add("is-playing");
-      }).catch(function () {});
+      startPlay(seekRatio);
     });
 
     wave.addEventListener("click", function (e) {
       e.stopPropagation();
-      var a = ensureAudio();
       var rect = wave.getBoundingClientRect();
       var ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      var total = (a.duration && isFinite(a.duration)) ? a.duration : (durSec || 1);
-      a.currentTime = ratio * total;
+      seekRatio = ratio;
       paintProgress(ratio);
+      if (activePlayer && activePlayer.id === pid && isPlaying) {
+        if (activeWebSource) {
+          startPlay(ratio);
+        } else if (sharedAudio) {
+          var total = (sharedAudio.duration && isFinite(sharedAudio.duration) && sharedAudio.duration > 0)
+            ? sharedAudio.duration : (durSec || 1);
+          try { sharedAudio.currentTime = ratio * total; } catch (x) {}
+        }
+      }
     });
 
     speedBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       rateIdx = (rateIdx + 1) % rates.length;
       speedBtn.textContent = rates[rateIdx] + "x";
-      if (audio) audio.playbackRate = rates[rateIdx];
+      if (activePlayer && activePlayer.id === pid && isPlaying) {
+        if (activeWebSource) {
+          try { activeWebSource.playbackRate.value = rates[rateIdx]; } catch (x) {}
+        } else if (sharedAudio) {
+          sharedAudio.playbackRate = rates[rateIdx];
+        }
+      }
     });
 
     return wrap;
   }
 
   function revokeAll() {
-    if (activeAudio) {
-      try { activeAudio.pause(); } catch (e) {}
-      activeAudio = null;
-      activePlayerReset = null;
-    }
+    stopAnyPlayback();
     while (blobUrls.length) {
       try { URL.revokeObjectURL(blobUrls.pop()); } catch (e) {}
     }

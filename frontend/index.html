@@ -37,7 +37,7 @@
       <div class="top-pill" id="online-pill" aria-live="polite">
         <span class="pulse-dot" aria-hidden="true"></span>
         <strong id="online-count">—</strong>
-        <span>online now</span>
+        <span id="online-label">online now</span>
       </div>
       <div class="top-actions">
         <button type="button" class="icon-btn" id="btn-backup-home" title="Backup Code (Sync Phone & PC)" aria-label="Backup Code">
@@ -169,7 +169,7 @@
           </div>
 
           <div class="chat-head-actions">
-            <button type="button" id="btn-next" class="btn btn-next" title="Skip to next stranger (Esc twice)">
+            <button type="button" id="btn-next" class="btn btn-next" title="Skip to next date (Esc twice)">
               <span id="btn-next-label">Next</span>
             </button>
             <div class="menu-wrap">
@@ -236,7 +236,7 @@
         <!-- Typing / Recording Indicator -->
         <div id="typing" class="typing-line" hidden>
           <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span id="typing-text">Stranger is typing...</span>
+          <span id="typing-text">Your date is typing...</span>
         </div>
 
         <!-- Ended Quick Bar -->
@@ -251,7 +251,7 @@
         <!-- Reply Preview Bar -->
         <div id="reply-bar" class="reply-bar" hidden>
           <div class="reply-bar-inner">
-            <span class="reply-bar-who" id="reply-who">Replying to Stranger</span>
+            <span class="reply-bar-who" id="reply-who">Replying to Your Date</span>
             <span class="reply-bar-text" id="reply-text"></span>
           </div>
           <button type="button" id="reply-cancel" class="icon-btn icon-sm" aria-label="Cancel reply">
@@ -259,18 +259,14 @@
           </button>
         </div>
 
-        <!-- Icebreaker Quick-Pick Popover -->
-        <div id="ice-pop" class="ice-pop glass-card" role="menu" aria-label="Send an icebreaker" hidden>
+        <!-- Conversation Prompts Picker (4 Tabs x 4 Ready Messages) -->
+        <div id="ice-pop" class="ice-pop glass-card" role="dialog" aria-label="Conversation starters" hidden>
           <div class="ice-pop-head">
-            <span>Drop an Icebreaker</span>
-            <button type="button" class="ice-chip is-random" data-ice="random">🎲 Surprise</button>
+            <span>Conversation Starters</span>
+            <button type="button" id="btn-ice-close" class="icon-btn icon-sm" aria-label="Close prompts">✕</button>
           </div>
-          <div class="ice-pop-grid">
-            <button type="button" class="ice-chip" data-ice="flirt">✨ Playful Flirt</button>
-            <button type="button" class="ice-chip" data-ice="deep">🌙 Late-Night Deep</button>
-            <button type="button" class="ice-chip" data-ice="wyr">💭 Would You Rather</button>
-            <button type="button" class="ice-chip" data-ice="hottakes">🔥 Hot Takes</button>
-          </div>
+          <div id="ice-tabs" class="ice-tabs" role="tablist"></div>
+          <div id="ice-list" class="ice-list" role="tabpanel"></div>
         </div>
 
         <!-- Voice Note Recording Bar -->
@@ -293,8 +289,8 @@
 
         <!-- Composer -->
         <form id="composer" class="composer" autocomplete="off">
-          <button type="button" id="btn-ice" class="icon-btn composer-tool" title="Drop a flirty icebreaker (Ctrl+K)" aria-label="Icebreaker prompts" disabled>
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 3v4M3 5h4M19 17v4M17 19h4"/></svg>
+          <button type="button" id="btn-ice" class="icon-btn composer-tool" title="Conversation starters (Ctrl+K)" aria-label="Conversation starters" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="14" x2="13" y2="14"/></svg>
           </button>
           <button type="button" id="btn-photo" class="icon-btn composer-tool" title="View-once P2P photo (mutual opt-in)" aria-label="Send view-once photo" disabled>
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
@@ -329,12 +325,12 @@
         </div>
 
         <div class="side-section">
-          <h4>Quick Icebreakers</h4>
+          <h4>Conversation Starters</h4>
           <div class="side-ice-grid">
-            <button type="button" class="ice-chip" data-ice="flirt">✨ Flirt</button>
-            <button type="button" class="ice-chip" data-ice="deep">🌙 Deep</button>
-            <button type="button" class="ice-chip" data-ice="wyr">💭 WYR</button>
-            <button type="button" class="ice-chip" data-ice="hottakes">🔥 Hot Take</button>
+            <button type="button" class="ice-chip" data-ice-tab="playful">Playful</button>
+            <button type="button" class="ice-chip" data-ice-tab="deep">Late-Night</button>
+            <button type="button" class="ice-chip" data-ice-tab="wyr">Would You Rather</button>
+            <button type="button" class="ice-chip" data-ice-tab="hottakes">Hot Takes</button>
           </div>
         </div>
 
@@ -370,18 +366,26 @@
     <button type="button" data-r="wow" aria-label="Wow">😮</button>
     <button type="button" data-r="plead" aria-label="Aww">🥺</button>
     <button type="button" data-r="like" aria-label="Like">👍</button>
+    <span id="react-unsend-sep" class="react-sep" hidden></span>
+    <button type="button" id="btn-unsend-msg" class="react-unsend" aria-label="Unsend message" hidden>Unsend</button>
   </div>
 
-  <!-- View-Once Photo Lightbox -->
-  <dialog id="dlg-photo-view" class="dlg-photo" aria-label="View-once photo">
+  <!-- One-Time Photo Hold-to-View Lightbox -->
+  <dialog id="dlg-photo-view" class="dlg-photo" aria-label="One-time photo">
     <div class="pv-top">
-      <span class="pv-pill">🔒 View-once · <strong id="pv-count">10s</strong></span>
+      <span class="pv-pill">One-time photo · <strong id="pv-count">10s</strong></span>
       <button type="button" class="icon-btn icon-sm" data-close aria-label="Close photo">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <div class="pv-track"><i id="pv-bar"></i></div>
-    <img id="pv-img" alt="View-once photo from stranger" draggable="false">
+    <div id="pv-stage" class="pv-stage">
+      <canvas id="pv-canvas" aria-label="Protected one-time photo"></canvas>
+      <div id="pv-veil" class="pv-veil">
+        <strong>Press &amp; hold to view</strong>
+        <span>Release anytime to hide</span>
+      </div>
+    </div>
   </dialog>
 
   <!-- Save / Edit Potential Lover Modal -->
@@ -441,7 +445,7 @@
 
   <!-- Block Dialog -->
   <dialog id="dlg-block" class="dlg glass-card" aria-labelledby="dlg-block-title">
-    <h3 id="dlg-block-title">Block this stranger?</h3>
+    <h3 id="dlg-block-title">Block this person?</h3>
     <p>This chat will end immediately and we won't match you with this device again.</p>
     <div class="dlg-actions">
       <button type="button" class="btn btn-ghost" data-close>Cancel</button>

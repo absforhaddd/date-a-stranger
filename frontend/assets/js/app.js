@@ -189,7 +189,7 @@
     document.title = "(" + unreadAway + ") New message — Date-a-Stranger";
     if (notifyOn && Notification.permission === "granted") {
       try {
-        var body = kind === "match" ? "You matched with a stranger!"
+        var body = kind === "match" ? "You matched with a date!"
           : kind === "voice" ? "New voice note waiting"
           : kind === "photo" ? "New view-once photo waiting"
           : "New message waiting";
@@ -327,7 +327,7 @@
     loverReqState = "none";
     scamWarnShown = false;
     if ($("scam-banner")) $("scam-banner").hidden = true;
-    window.DASPhoto.closeViewer($("dlg-photo-view"), $("pv-img"));
+    window.DASPhoto.closeViewer($("dlg-photo-view"), $("pv-canvas"));
     if (voiceRec.isRecording()) voiceRec.stop(true);
     setRecordingUI(false);
     typingEl.hidden = true;
@@ -338,7 +338,6 @@
       transportPill.hidden = true;
       if (nextState === "waiting" || nextState === "idle") {
         window.DASVoice.revokeAll();
-        window.DASIcebreakers.reset();
       }
     }
 
@@ -394,57 +393,94 @@
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
-  /* ---------- Icebreakers (Composer Popover + Sidebar + Ctrl+K) ---------- */
+  /* ---------- Conversation Starters (4 Tabs x 4 Pickable Messages into Composer) ---------- */
+  var activeIceTab = "playful";
+  var iceTabsEl = $("ice-tabs");
+  var iceListEl = $("ice-list");
+
+  function renderIcePicker(tabId) {
+    if (!window.DASIcebreakers || !iceTabsEl || !iceListEl) return;
+    var cats = window.DASIcebreakers.CATEGORIES;
+    if (tabId) activeIceTab = tabId;
+    var current = cats[0];
+    iceTabsEl.textContent = "";
+    cats.forEach(function (c) {
+      if (c.id === activeIceTab) current = c;
+      var tBtn = document.createElement("button");
+      tBtn.type = "button";
+      tBtn.className = "ice-tab" + (c.id === activeIceTab ? " is-active" : "");
+      tBtn.textContent = c.label;
+      tBtn.setAttribute("role", "tab");
+      tBtn.setAttribute("aria-selected", c.id === activeIceTab ? "true" : "false");
+      tBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        renderIcePicker(c.id);
+      });
+      iceTabsEl.appendChild(tBtn);
+    });
+
+    iceListEl.textContent = "";
+    current.prompts.forEach(function (line) {
+      var pBtn = document.createElement("button");
+      pBtn.type = "button";
+      pBtn.className = "ice-opt";
+      pBtn.textContent = line;
+      pBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        inputEl.value = line;
+        inputEl.style.height = "auto";
+        inputEl.style.height = Math.min(120, inputEl.scrollHeight) + "px";
+        closeIcePop();
+        inputEl.focus();
+      });
+      iceListEl.appendChild(pBtn);
+    });
+  }
+
   function closeIcePop() { icePop.hidden = true; }
+  function openIcePop(tabId) {
+    if (state !== "chatting") {
+      toast("Match with someone first to pick a starter.");
+      return;
+    }
+    renderIcePicker(tabId || activeIceTab);
+    icePop.hidden = false;
+  }
   function toggleIcePop() {
     if (state !== "chatting") return;
-    icePop.hidden = !icePop.hidden;
+    if (icePop.hidden) openIcePop(activeIceTab);
+    else closeIcePop();
   }
   iceBtn.addEventListener("click", function (e) {
     e.stopPropagation();
     toggleIcePop();
   });
-
-  function sendIcebreaker(cat) {
-    if (state !== "chatting") {
-      toast("Match with someone first to drop an icebreaker.");
-      return;
-    }
-    var item = window.DASIcebreakers.pick(cat === "random" ? "" : cat);
-    var id = newMsgId();
-    appendIceCard(item.label, item.text);
-    playChime("send");
-    rtc.sendChat({ t: "ice", id: id, cat: item.cat, x: item.text });
-    closeIcePop();
+  if ($("btn-ice-close")) {
+    $("btn-ice-close").addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeIcePop();
+    });
   }
-
-  function appendIceCard(label, text) {
-    var card = document.createElement("div");
-    card.className = "ice-card";
-    var tag = document.createElement("span");
-    tag.className = "ice-card-tag";
-    tag.textContent = "✨ " + label;
-    var p = document.createElement("p");
-    p.className = "ice-card-text";
-    p.textContent = text;
-    card.appendChild(tag);
-    card.appendChild(p);
-    messagesEl.appendChild(card);
-    scrollBottom();
-  }
-
-  document.querySelectorAll("[data-ice]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      sendIcebreaker(btn.getAttribute("data-ice"));
+  document.querySelectorAll("[data-ice-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      openIcePop(btn.getAttribute("data-ice-tab"));
     });
   });
 
   /* ---------- Mutual Opt-In View-Once P2P Photo Sharing ---------- */
+  function photoUnlockedNote() {
+    var isDesktop = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    return isDesktop
+      ? "One-time photos enabled — tap camera, drag & drop, or Ctrl+V."
+      : "One-time photos enabled — tap the camera icon to send.";
+  }
+
   function showPhotoConsentCard() {
     var card = document.createElement("div");
     card.className = "consent-card";
     var p = document.createElement("p");
-    p.textContent = "Stranger wants to enable View-Once Photos (blurred until tapped, self-destructs after 10s).";
+    p.textContent = "Your date wants to send a one-time photo.";
     var actions = document.createElement("div");
     actions.className = "consent-actions";
 
@@ -455,22 +491,19 @@
     deny.addEventListener("click", function () {
       card.remove();
       setPhotoState("off");
-    loverReqState = "none";
-    scamWarnShown = false;
-    if ($("scam-banner")) $("scam-banner").hidden = true;
       rtc.sendChat({ t: "photo_deny" });
-      addSystemNote("You declined photo sharing.");
+      addSystemNote("You declined one-time photos.");
     });
 
     var allow = document.createElement("button");
     allow.type = "button";
     allow.className = "btn btn-primary";
-    allow.textContent = "Allow Photos";
+    allow.textContent = "Allow";
     allow.addEventListener("click", function () {
       card.remove();
       setPhotoState("on");
       rtc.sendChat({ t: "photo_allow" });
-      addSystemNote("View-once photos unlocked! Tap the camera icon, drag & drop, or Ctrl+V.");
+      addSystemNote(photoUnlockedNote());
     });
 
     actions.appendChild(deny);
@@ -487,25 +520,25 @@
       photoFileInput.value = "";
       photoFileInput.click();
     } else if (photoState === "req_out") {
-      toast("Waiting for Stranger to accept photo sharing...");
+      toast("Waiting for your date to allow one-time photos...");
     } else if (photoState === "req_in") {
       setPhotoState("on");
       rtc.sendChat({ t: "photo_allow" });
-      addSystemNote("View-once photos unlocked!");
+      addSystemNote(photoUnlockedNote());
     } else {
       setPhotoState("req_out");
       rtc.sendChat({ t: "photo_req" });
-      addSystemNote("Requested View-Once Photo sharing — waiting for Stranger to allow.");
+      addSystemNote("Asked your date to enable one-time photos.");
     }
   });
 
   function sendPhotoFile(file) {
     if (state !== "chatting") return;
     if (photoState !== "on") {
-      toast("Tap the camera icon to unlock mutual View-Once Photos first.");
+      toast("Tap the camera icon to enable one-time photos first.");
       return;
     }
-    toast("Compressing & stripping EXIF...");
+    toast("Preparing one-time photo...");
     window.DASPhoto.compressImage(file).then(function (res) {
       if (state !== "chatting") return;
       var id = newMsgId();
@@ -565,6 +598,20 @@
     }
   });
 
+  var WA_ONE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 0 1 0 20"/><path d="M12 2a10 10 0 0 0 0 20" stroke-dasharray="3.2 3.2"/><path d="M10.5 9.2L12 8v8"/></svg>';
+  var WA_OPENED_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke-dasharray="3.2 3.2"/><path d="M8.5 12.2l2.3 2.3 4.7-4.8"/></svg>';
+
+  function setPhotoBtnVisual(btn, opened, who) {
+    btn.classList.toggle("is-opened", !!opened);
+    if (opened) {
+      btn.innerHTML = WA_OPENED_ICON + "<span>Opened</span>";
+    } else if (who === "me") {
+      btn.innerHTML = WA_ONE_ICON + "<span>Photo</span>";
+    } else {
+      btn.innerHTML = WA_ONE_ICON + '<span>Photo</span><span class="wa-photo-sub">· Hold to view</span>';
+    }
+  }
+
   function appendPhotoMessage(id, blob, who) {
     if (msgMap[id]) return;
 
@@ -573,13 +620,13 @@
     row.dataset.id = id;
 
     var bubble = document.createElement("div");
-    bubble.className = "bubble";
+    bubble.className = "bubble is-photo-bubble";
     bubble.tabIndex = 0;
 
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "photo-pill-btn";
-    btn.textContent = who === "me" ? "🔒 View-once photo sent" : "🔒 View-once photo · Tap to peek (10s)";
+    btn.className = "wa-photo-btn";
+    setPhotoBtnVisual(btn, false, who);
     if (who === "me") btn.disabled = true;
 
     bubble.appendChild(btn);
@@ -589,11 +636,12 @@
 
     var rec = {
       el: row,
-      text: "📷 View-once photo",
+      text: "Photo",
       who: who,
       reactMe: null,
       reactThem: null,
       seen: false,
+      unsent: false,
       photoBlob: blob,
       photoBtn: btn,
       photoOpened: false
@@ -603,20 +651,25 @@
     if (who === "them" && blob) {
       btn.addEventListener("click", function (e) {
         e.stopPropagation();
-        if (rec.photoOpened || !rec.photoBlob) return;
+        if (rec.unsent || rec.photoOpened || !rec.photoBlob) return;
         var b = rec.photoBlob;
         rec.photoBlob = null;
         rec.photoOpened = true;
         btn.disabled = true;
-        btn.classList.add("is-opened");
-        btn.textContent = "✓ Opened";
+        setPhotoBtnVisual(btn, true, "them");
         rtc.sendChat({ t: "photo_opened", id: id });
         window.DASPhoto.openViewer({
           dialogEl: $("dlg-photo-view"),
-          imgEl: $("pv-img"),
+          canvasEl: $("pv-canvas"),
+          stageEl: $("pv-stage"),
+          veilEl: $("pv-veil"),
           barEl: $("pv-bar"),
           countEl: $("pv-count"),
-          blob: b
+          blob: b,
+          onCaptureAttempt: function () {
+            rtc.sendChat({ t: "photo_capture_warn" });
+            toast("Photo hidden for privacy.");
+          }
         });
       });
     }
@@ -642,7 +695,12 @@
       closeReactBar();
       return;
     }
+    var targetRec = msgMap[msgId];
+    if (!targetRec || targetRec.unsent) return;
     reactTargetId = msgId;
+    var showUnsend = targetRec.who === "me";
+    if ($("btn-unsend-msg")) $("btn-unsend-msg").hidden = !showUnsend;
+    if ($("react-unsend-sep")) $("react-unsend-sep").hidden = !showUnsend;
     reactBar.hidden = false;
     var r = anchorEl.getBoundingClientRect();
     var bw = reactBar.offsetWidth || 240;
@@ -656,6 +714,40 @@
   function closeReactBar() {
     reactBar.hidden = true;
     reactTargetId = null;
+  }
+
+  function applyUnsend(msgId, byMe) {
+    var rec = msgMap[msgId];
+    if (!rec || rec.unsent) return;
+    rec.unsent = true;
+    rec.photoBlob = null;
+    rec.reactMe = null;
+    rec.reactThem = null;
+    rec.text = byMe ? "You unsent a message" : "Your date unsent a message";
+    var bubble = rec.el.querySelector(".bubble");
+    if (bubble) {
+      bubble.className = "bubble is-unsent";
+      bubble.textContent = rec.text;
+    }
+    var acts = rec.el.querySelector(".msg-actions");
+    if (acts) acts.remove();
+    rec.el.classList.remove("has-react");
+    if (replyTo && replyTo.id === msgId) clearReply();
+  }
+
+  function unsendMessage(msgId) {
+    var rec = msgMap[msgId];
+    if (!rec || rec.who !== "me" || rec.unsent || state !== "chatting") return;
+    applyUnsend(msgId, true);
+    rtc.sendChat({ t: "unsend", id: msgId });
+    closeReactBar();
+  }
+
+  if ($("btn-unsend-msg")) {
+    $("btn-unsend-msg").addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (reactTargetId) unsendMessage(reactTargetId);
+    });
   }
 
   reactBar.addEventListener("click", function (e) {
@@ -718,7 +810,7 @@
     var rec = msgMap[msgId];
     if (!rec) return;
     replyTo = { id: msgId, text: rec.text, who: rec.who };
-    $("reply-who").textContent = rec.who === "me" ? "Replying to yourself" : "Replying to Stranger";
+    $("reply-who").textContent = rec.who === "me" ? "Replying to yourself" : "Replying to Your Date";
     $("reply-text").textContent = rec.text;
     replyBar.hidden = false;
     inputEl.focus();
@@ -752,6 +844,16 @@
 
     actions.appendChild(replyBtn);
     actions.appendChild(reactBtn);
+    if (row.classList.contains("is-me")) {
+      var unsendBtn = document.createElement("button");
+      unsendBtn.type = "button";
+      unsendBtn.className = "msg-act-btn";
+      unsendBtn.title = "Unsend";
+      unsendBtn.setAttribute("aria-label", "Unsend message");
+      unsendBtn.textContent = "✕";
+      unsendBtn.addEventListener("click", function (e) { e.stopPropagation(); unsendMessage(id); });
+      actions.appendChild(unsendBtn);
+    }
     row.appendChild(actions);
 
     bubble.addEventListener("click", function () {
@@ -801,7 +903,7 @@
     if (replyId && msgMap[replyId]) {
       var q = document.createElement("div");
       q.className = "msg-quote";
-      q.textContent = (msgMap[replyId].who === "me" ? "You: " : "Stranger: ") + msgMap[replyId].text;
+      q.textContent = (msgMap[replyId].who === "me" ? "You: " : "Your Date: ") + msgMap[replyId].text;
       bubble.appendChild(q);
     }
 
@@ -1217,7 +1319,7 @@
         if (photoState === "req_out") {
           setPhotoState("on");
           rtc.sendChat({ t: "photo_allow" });
-          addSystemNote("View-once photos unlocked!");
+          addSystemNote(photoUnlockedNote());
         } else {
           setPhotoState("req_in");
           showPhotoConsentCard();
@@ -1226,7 +1328,7 @@
 
       case "photo_allow":
         setPhotoState("on");
-        addSystemNote("Stranger allowed View-Once Photos! Tap the camera icon, drag & drop, or Ctrl+V.");
+        addSystemNote(photoUnlockedNote());
         break;
 
       case "photo_deny":
@@ -1234,14 +1336,14 @@
     loverReqState = "none";
     scamWarnShown = false;
     if ($("scam-banner")) $("scam-banner").hidden = true;
-        addSystemNote("Stranger declined photo sharing.");
+        addSystemNote("Your date declined one-time photos.");
         break;
 
       case "photo_opened": {
         var prec = msgMap[String(m.id)];
-        if (prec && prec.photoBtn) {
-          prec.photoBtn.classList.add("is-opened");
-          prec.photoBtn.textContent = "✓ Opened by Stranger";
+        if (prec && prec.photoBtn && !prec.unsent) {
+          prec.photoOpened = true;
+          setPhotoBtnVisual(prec.photoBtn, true, "me");
         }
         break;
       }
@@ -1249,7 +1351,7 @@
       case "typ":
         if (state !== "chatting") return;
         clearTimeout(typingT);
-        typingText.textContent = "Stranger is typing...";
+        typingText.textContent = "Your date is typing...";
         typingEl.hidden = !m.on;
         if (m.on) typingT = setTimeout(function () { typingEl.hidden = true; }, 5000);
         break;
@@ -1257,7 +1359,7 @@
       case "rec":
         if (state !== "chatting") return;
         clearTimeout(typingT);
-        typingText.textContent = "Stranger is recording a voice note...";
+        typingText.textContent = "Your date is recording a voice note...";
         typingEl.hidden = !m.on;
         if (m.on) typingT = setTimeout(function () { typingEl.hidden = true; }, 62000);
         break;
@@ -1273,16 +1375,29 @@
 
       case "react": {
         var target = msgMap[String(m.id)];
-        if (target) {
+        if (target && !target.unsent) {
           target.reactThem = m.r || null;
           paintReacts(target);
         }
         break;
       }
+
+      case "unsend":
+        applyUnsend(String(m.id), false);
+        break;
+
+      case "photo_capture_warn":
+        addSystemNote("⚠️ Your date may have tried to capture your one-time photo.");
+        break;
     }
   }
 
   /* ---------- WebSocket + WebRTC Client Wiring ---------- */
+  var wakeTimer = setTimeout(function () {
+    var lbl = $("online-label");
+    if (lbl && !shownOnline) lbl.textContent = "waking up server...";
+  }, 2200);
+
   var client = window.DASClient.create({
     deviceId: deviceId,
     devPrint: devPrint,
@@ -1309,6 +1424,8 @@
 
       switch (m.t) {
         case "hello":
+          clearTimeout(wakeTimer);
+          if ($("online-label")) $("online-label").textContent = "online now";
           if (Array.isArray(m.lovers) && window.DASLovers) {
             window.DASLovers.syncFromServer(m.lovers);
             renderLoversLists();
@@ -1332,7 +1449,7 @@
           setChatUI("chatting");
           var savedLover = currentLoverPairId && window.DASLovers ? window.DASLovers.getById(currentLoverPairId) : null;
           var pg = m.pg === "f" ? "Female" : m.pg === "m" ? "Male" : "Stranger";
-          $("peer-title").textContent = savedLover ? savedLover.name : "Stranger";
+          $("peer-title").textContent = savedLover ? savedLover.name : "Your Date";
           $("peer-avatar").textContent = savedLover ? savedLover.name.charAt(0).toUpperCase() : pg.charAt(0);
           var tag = $("peer-tag");
           tag.textContent = savedLover ? "💖 Lover" : (m.pc ? m.pc : "Live");
@@ -1340,7 +1457,7 @@
           if (savedLover) {
             addSystemNote("💖 Direct chat with " + savedLover.name + (savedLover.note ? " — " + savedLover.note : ""));
           } else {
-            addSystemNote("You're connected with a stranger" + (m.pc ? " (" + m.pc + ")" : "") + ". Say hi, send a voice note, or drop an icebreaker!");
+            addSystemNote("Connected with your date" + (m.pc ? " (" + m.pc + ")" : "") + ". Say hi or send a voice note!");
           }
           rtc.start(Boolean(m.initiator));
           playChime("match");
@@ -1367,14 +1484,16 @@
         case "rec":
         case "seen":
         case "react":
+        case "unsend":
+        case "photo_capture_warn":
           handlePeerEvent(m);
           break;
 
         case "end":
           if (state === "chatting") {
             $("ended-text").textContent = m.why === "disconnected"
-              ? "Stranger lost connection."
-              : "Stranger left the chat.";
+              ? "Your date lost connection."
+              : "Your date left the chat.";
             setChatUI("ended");
             addSystemNote($("ended-text").textContent);
           }
