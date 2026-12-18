@@ -1,12 +1,12 @@
 /* Date-a-Stranger: Potential Lovers Local Store + 27-Char Crockford Base32 Backup Code (Phase 4).
-   - Stores up to 15 Potential Lovers locally in localStorage (nickname + 1-line memory note).
+   - Stores up to 100 Potential Lovers locally in localStorage (nickname + 1-line memory note).
    - Encodes/decodes the 128-bit deviceId into a 27-char Crockford Base32 Backup Code with a 7-bit checksum
      for zero-cost cross-device (Phone <-> PC) sync. */
 (function () {
   "use strict";
 
   var STORAGE_KEY = "das_lovers";
-  var MAX_SLOTS = 15;
+  var MAX_SLOTS = 100;
   var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
   var DECODE_MAP = {};

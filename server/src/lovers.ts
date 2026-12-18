@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DASWebSocket, LoverPair } from "./types.ts";
 
-export const MAX_LOVER_SLOTS = 15;
+export const MAX_LOVER_SLOTS = 100;
 export const INVITE_TTL_MS = 60_000;
 
 export interface PendingInvite {

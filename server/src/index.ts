@@ -73,21 +73,7 @@ function recordRoomMessage(room: Room, sender: DASWebSocket): void {
   else room.bCount++;
   sender.data.msgCountInRoom++;
 
-  // Silent unlock at >= 15 messages from EACH person (30+ total)
-  if (
-    !room.isLoverChat &&
-    !room.loverUnlocked &&
-    room.aCount >= LOVER_MIN_EACH &&
-    room.bCount >= LOVER_MIN_EACH
-  ) {
-    // Only unlock if they are not already paired as Potential Lovers
-    const existing = lovers.hasPair(room.a.data.deviceId, room.b.data.deviceId);
-    if (!existing) {
-      room.loverUnlocked = true;
-      sendJSON(room.a, { t: "lover_unlock", c: room.id });
-      sendJSON(room.b, { t: "lover_unlock", c: room.id });
-    }
-  }
+  // Potential Lover Requests are unlocked from message 1 via the 3-dot menu.
 }
 
 function createRoom(
@@ -107,7 +93,7 @@ function createRoom(
     createdAt: Date.now(),
     aCount: 0,
     bCount: 0,
-    loverUnlocked: false,
+    loverUnlocked: !Boolean(opts?.isLoverChat || existingPair),
     loverReqBy: null,
     isLoverChat: Boolean(opts?.isLoverChat || existingPair),
     pairId: existingPair ? existingPair.pairId : null,
@@ -276,7 +262,7 @@ const server = Bun.serve<ClientData>({
         {
           online: clients.size,
           at: Math.floor(Date.now() / 1000),
-          v: "1.1.0",
+          v: "1.2.0",
         },
         { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
       );
@@ -524,8 +510,12 @@ const server = Bun.serve<ClientData>({
 
         case "lover_req": {
           const found = getPeer(ws);
-          if (!found || !found.room.loverUnlocked) {
-            sendJSON(ws, { t: "lover_err", reason: "not_unlocked" });
+          if (!found) {
+            sendJSON(ws, { t: "lover_err", reason: "no_chat" });
+            return;
+          }
+          if (found.room.isLoverChat) {
+            sendJSON(ws, { t: "lover_err", reason: "already_paired" });
             return;
           }
           const { room, peer } = found;
@@ -552,7 +542,7 @@ const server = Bun.serve<ClientData>({
 
         case "lover_yes": {
           const found = getPeer(ws);
-          if (!found || !found.room.loverUnlocked) return;
+          if (!found || found.room.isLoverChat) return;
           const { room } = found;
           if (!room.loverReqBy || room.loverReqBy === ws.data.deviceId) return;
           const res = lovers.createPair(room.a.data.deviceId, room.b.data.deviceId);

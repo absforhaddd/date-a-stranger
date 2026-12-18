@@ -286,7 +286,29 @@
   var transportPill = $("transport-pill");
   var dropOverlay = $("drop-overlay");
 
-  function setPhotoState(next) {
+  function syncLoverMenuState() {
+    var btn = $("menu-lover-req");
+    var lbl = $("menu-lover-label");
+    if (!btn || !lbl) return;
+    if (state !== "chatting") {
+      btn.disabled = true;
+      lbl.textContent = "💖 Send Date Request";
+    } else if (currentLoverPairId || loverReqState === "saved") {
+      btn.disabled = true;
+      lbl.textContent = "💖 Already Potential Lovers";
+    } else if (loverReqState === "sent") {
+      btn.disabled = true;
+      lbl.textContent = "💖 Date Request Sent";
+    } else if (loverReqState === "recv") {
+      btn.disabled = false;
+      lbl.textContent = "💖 Accept Date Request";
+    } else {
+      btn.disabled = false;
+      lbl.textContent = "💖 Send Date Request";
+    }
+  }
+
+    function setPhotoState(next) {
     photoState = next;
     photoBtn.classList.toggle("is-unlocked", next === "on");
     photoBtn.title = next === "on"
@@ -327,6 +349,7 @@
     loverReqState = "none";
     scamWarnShown = false;
     if ($("scam-banner")) $("scam-banner").hidden = true;
+    if ($("lover-req-bar")) $("lover-req-bar").hidden = true;
     window.DASPhoto.closeViewer($("dlg-photo-view"), $("pv-canvas"));
     if (voiceRec.isRecording()) voiceRec.stop(true);
     setRecordingUI(false);
@@ -984,19 +1007,25 @@
     }
   });
 
-  /* ---------- Cross-Device Voice Note Recording ---------- */
+  /* ---------- Cross-Device WhatsApp-Style Voice Note Recording ---------- */
   var recMeterBars = Array.from($("rec-meter").querySelectorAll("i"));
+  var recLockPill = $("rec-lock-pill");
   var touchRecLocked = false;
   var touchStartX = 0, touchStartY = 0, touchActive = false;
 
-  function setRecordingUI(on, hint) {
+  function setRecordingUI(mode, hint) {
+    // mode: false | "off" | true | "hold" | "locked"
+    var on = Boolean(mode && mode !== "off");
+    var isHold = mode === "hold";
     recBar.hidden = !on;
-    composerEl.hidden = on;
+    recBar.classList.toggle("is-hold", on && isHold);
+    recBar.classList.toggle("is-locked", on && !isHold);
+    if (recLockPill) recLockPill.hidden = !(on && isHold);
     voiceBtn.classList.toggle("is-recording", on);
     if (on) {
       closeIcePop();
-      $("rec-timer").textContent = "0:00";
-      $("rec-hint").textContent = hint || "Recording voice note...";
+      if (isHold || $("rec-timer").textContent === "") $("rec-timer").textContent = "0:00";
+      $("rec-hint").textContent = hint || "◀ Slide left to cancel";
     }
   }
 
@@ -1036,35 +1065,37 @@
 
   voiceBtn.addEventListener("pointerdown", function (e) {
     if (state !== "chatting" || voiceBtn.disabled) return;
+    e.preventDefault();
     if (e.pointerType === "touch") {
-      e.preventDefault();
       touchActive = true;
       touchRecLocked = false;
       touchStartX = e.clientX;
       touchStartY = e.clientY;
-      setRecordingUI(true, "Slide left to cancel · Up to lock");
+      setRecordingUI("hold", "◀ Slide left to cancel");
       voiceRec.start();
     } else {
-      e.preventDefault();
       touchActive = false;
       touchRecLocked = true;
-      setRecordingUI(true, "Recording (click Send or Ctrl+M)");
+      setRecordingUI("locked");
       voiceRec.start();
     }
   });
 
   window.addEventListener("pointermove", function (e) {
-    if (!touchActive || touchRecLocked || !voiceRec.isRecording()) return;
+    if (!touchActive || touchRecLocked) return;
     var dx = touchStartX - e.clientX;
     var dy = touchStartY - e.clientY;
-    if (dx >= 70) {
+    if (dx >= 65) {
       touchActive = false;
+      setRecordingUI(false);
       voiceRec.stop(true);
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {}
       toast("Voice note cancelled");
-    } else if (dy >= 55) {
+    } else if (dy >= 45) {
       touchRecLocked = true;
-      $("rec-hint").textContent = "Locked — tap Send when done";
-      if (navigator.vibrate) try { navigator.vibrate(15); } catch (x) {}
+      touchActive = false;
+      setRecordingUI("locked");
+      if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) {}
     }
   });
 
@@ -1072,6 +1103,13 @@
     if (!touchActive || e.pointerType !== "touch") return;
     touchActive = false;
     if (!touchRecLocked) voiceRec.stop(false);
+  });
+
+  window.addEventListener("pointercancel", function () {
+    if (!touchActive || touchRecLocked) return;
+    touchActive = false;
+    setRecordingUI(false);
+    voiceRec.stop(true);
   });
 
   $("btn-rec-cancel").addEventListener("click", function () {
@@ -1211,10 +1249,26 @@
   }
   $("btn-menu").addEventListener("click", function (e) {
     e.stopPropagation();
+    syncLoverMenuState();
     var open = $("chat-menu").hidden;
     $("chat-menu").hidden = !open;
     $("btn-menu").setAttribute("aria-expanded", open ? "true" : "false");
   });
+
+  if ($("menu-lover-req")) {
+    $("menu-lover-req").addEventListener("click", function () {
+      closeMenu();
+      if (state !== "chatting" || currentLoverPairId || loverReqState === "saved" || loverReqState === "sent") return;
+      if (loverReqState === "recv") {
+        if ($("lover-req-bar")) $("lover-req-bar").hidden = true;
+        client.send({ t: "lover_yes" });
+      } else {
+        loverReqState = "sent";
+        syncLoverMenuState();
+        client.send({ t: "lover_req" });
+      }
+    });
+  }
 
   document.querySelectorAll("[data-close]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -1446,7 +1500,12 @@
         case "match": {
           chatId = m.c;
           currentLoverPairId = m.loverPairId ? String(m.loverPairId) : null;
+          hideInviteToast();
+          try { if ($("dlg-backup") && $("dlg-backup").open) $("dlg-backup").close(); } catch (e) {}
+          showScreen("chat");
           setChatUI("chatting");
+          if (currentLoverPairId) loverReqState = "saved";
+          syncLoverMenuState();
           var savedLover = currentLoverPairId && window.DASLovers ? window.DASLovers.getById(currentLoverPairId) : null;
           var pg = m.pg === "f" ? "Female" : m.pg === "m" ? "Male" : "Stranger";
           $("peer-title").textContent = savedLover ? savedLover.name : "Your Date";
@@ -1500,22 +1559,19 @@
           break;
 
         case "lover_unlock":
-          if (state === "chatting" && loverReqState === "none") {
-            loverReqState = "unlocked";
-            showLoverUnlockCard();
-            playChime("match");
-          }
           break;
 
         case "lover_req_sent":
           loverReqState = "sent";
-          addSystemNote("💖 Potential Lover Request sent — waiting for them to accept.");
+          syncLoverMenuState();
+          toast("Date request sent!");
           break;
 
         case "lover_req":
-          if (state === "chatting") {
+          if (state === "chatting" && !currentLoverPairId) {
             loverReqState = "recv";
-            showLoverIncomingCard();
+            syncLoverMenuState();
+            if ($("lover-req-bar")) $("lover-req-bar").hidden = false;
             playChime("match");
           }
           break;
@@ -1523,18 +1579,22 @@
         case "lover_saved":
           loverReqState = "saved";
           currentLoverPairId = String(m.pairId);
+          if ($("lover-req-bar")) $("lover-req-bar").hidden = true;
+          syncLoverMenuState();
           addSystemNote("💖 It's mutual! You're now Potential Lovers.");
           openLoverSaveModal(String(m.pairId), "", "", Number(m.createdAt || Date.now()));
           client.send({ t: "lover_sync" });
           break;
 
         case "lover_no":
-          loverReqState = "unlocked";
-          addSystemNote("They passed on saving this time — keep chatting or move on anytime.");
+          loverReqState = "none";
+          if ($("lover-req-bar")) $("lover-req-bar").hidden = true;
+          syncLoverMenuState();
+          toast("They declined the date request.");
           break;
 
         case "lover_err":
-          if (m.reason === "limit_reached") toast("Potential Lovers list is full (max 15). Remove one to add new.");
+          if (m.reason === "limit_reached") toast("Potential Lovers list is full (max 100). Remove one to add new.");
           else if (m.reason === "already_paired") toast("You are already Potential Lovers!");
           break;
 
@@ -1719,7 +1779,7 @@
     if (!items.length) {
       var empty = document.createElement("p");
       empty.className = "lovers-empty";
-      empty.textContent = "Bond for 30 messages (15+ each) in any chat to unlock a Potential Lover Request.";
+      empty.textContent = "Open the ⋮ menu in any chat to send a Date Request (up to 100 dates).";
       containerEl.appendChild(empty);
       return;
     }
@@ -1903,6 +1963,26 @@
   if ($("btn-scam-dismiss")) {
     $("btn-scam-dismiss").addEventListener("click", function () {
       $("scam-banner").hidden = true;
+    });
+  }
+
+  if ($("btn-lrb-accept")) {
+    $("btn-lrb-accept").addEventListener("click", function () {
+      $("lover-req-bar").hidden = true;
+      client.send({ t: "lover_yes" });
+    });
+  }
+  if ($("btn-lrb-decline")) {
+    $("btn-lrb-decline").addEventListener("click", function () {
+      $("lover-req-bar").hidden = true;
+      loverReqState = "none";
+      syncLoverMenuState();
+      client.send({ t: "lover_no" });
+    });
+  }
+  if ($("btn-lrb-close")) {
+    $("btn-lrb-close").addEventListener("click", function () {
+      $("lover-req-bar").hidden = true;
     });
   }
 })();
