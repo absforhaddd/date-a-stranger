@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="description" content="Date-a-Stranger: superfast 1-on-1 anonymous dating & flirting chat. No signup. Bangla or English. Built for phone and PC.">
+  <meta name="theme-color" content="#0d0912">
+  <title>Date-a-Stranger — Talk, Flirt, Connect</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23e11d48'/%3E%3Cstop offset='1' stop-color='%23fb7185'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%230d0912'/%3E%3Ccircle cx='25' cy='32' r='13' fill='url(%23g)'/%3E%3Ccircle cx='39' cy='32' r='13' fill='%23f5d0a9' fill-opacity='0.88'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="assets/js/theme-init.js"></script>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- Discreet Incoming Potential Lover Invite Banner (Works on Home & Inside Active Chat) -->
+  <div id="invite-toast" class="invite-toast glass-card" role="alertdialog" aria-live="assertive" hidden>
+    <div class="inv-info">
+      <span class="inv-dot" aria-hidden="true"></span>
+      <div>
+        <strong id="inv-title">Potential Lover wants to chat</strong>
+        <span id="inv-sub">Tap to connect directly</span>
+      </div>
+    </div>
+    <div class="inv-actions">
+      <button type="button" id="btn-inv-decline" class="btn btn-ghost btn-sm">Later</button>
+      <button type="button" id="btn-inv-accept" class="btn btn-primary btn-sm">Chat Now</button>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 1: HOME ==================== -->
+  <section id="screen-home" class="screen screen-home is-active" aria-labelledby="home-title">
+    <header class="top-bar">
+      <div class="top-pill" id="online-pill" aria-live="polite">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <strong id="online-count">—</strong>
+        <span id="online-label">online now</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="btn-backup-home" title="Backup Code (Sync Phone & PC)" aria-label="Backup Code">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-shortcuts-home" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
+        </button>
+        <button type="button" class="icon-btn theme-btn" aria-label="Switch light or dark mode" title="Light / Dark mode">
+          <svg class="ico-sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="home-card glass-card">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="orb orb-rose"></span>
+        <span class="orb orb-champagne"></span>
+      </div>
+      <p class="brand-name">Date-a-Stranger</p>
+      <h1 id="home-title">Meet someone new tonight.</h1>
+      <p class="home-sub">Instant 1-on-1 text, voice notes &amp; view-once photos. Zero signup, zero nagging filters, Bangla or English.</p>
+
+      <!-- Lightweight Match Card -->
+      <div class="match-card" role="group" aria-label="Match preferences">
+        <div class="pref-row">
+          <span class="pref-label">I am</span>
+          <div class="seg-group" id="pref-gender" role="radiogroup" aria-label="Your gender">
+            <button type="button" class="seg-btn" data-val="m" role="radio" aria-checked="false">Male</button>
+            <button type="button" class="seg-btn" data-val="f" role="radio" aria-checked="false">Female</button>
+            <button type="button" class="seg-btn is-selected" data-val="o" role="radio" aria-checked="true">Other</button>
+          </div>
+        </div>
+
+        <div class="pref-row">
+          <span class="pref-label">Looking for</span>
+          <div class="seg-group" id="pref-looking" role="radiogroup" aria-label="Looking for">
+            <button type="button" class="seg-btn is-selected" data-val="any" role="radio" aria-checked="true">Anyone</button>
+            <button type="button" class="seg-btn" data-val="f" role="radio" aria-checked="false">Female</button>
+            <button type="button" class="seg-btn" data-val="m" role="radio" aria-checked="false">Male</button>
+          </div>
+        </div>
+
+        <div class="pref-row">
+          <span class="pref-label">Region</span>
+          <div class="seg-group" id="pref-region" role="radiogroup" aria-label="Region">
+            <button type="button" class="seg-btn is-selected" data-val="bd" role="radio" aria-checked="true">Bangladesh</button>
+            <button type="button" class="seg-btn" data-val="world" role="radio" aria-checked="false">Worldwide</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-start" class="btn btn-primary btn-start">
+        <span class="btn-start-label">Start Date Chat</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+      </button>
+
+      <!-- Home Potential Lovers Panel -->
+      <div class="home-lovers" id="home-lovers-wrap">
+        <div class="hl-head">
+          <span>💖 Potential Lovers <strong id="home-lovers-count">0/15</strong></span>
+          <button type="button" class="link-btn" id="btn-backup-inline">Sync / Backup Code</button>
+        </div>
+        <div id="home-lovers-list" class="lovers-list"></div>
+      </div>
+
+      <div class="home-badges" aria-label="Key highlights">
+        <span>18+ Only</span>
+        <span>P2P Voice Notes</span>
+        <span>View-Once Photos</span>
+        <span>100% Free</span>
+      </div>
+    </main>
+
+    <footer class="home-foot">
+      <span>Messages, voice notes, and view-once photos flow peer-to-peer and are never stored on our servers.</span>
+    </footer>
+  </section>
+
+  <!-- ==================== SCREEN 2: 18+ GATE ==================== -->
+  <section id="screen-gate" class="screen screen-gate" aria-labelledby="gate-title" hidden>
+    <div class="gate-card glass-card">
+      <div class="gate-badge">18+ Adult Space</div>
+      <h2 id="gate-title">Before we match you</h2>
+      <p class="gate-lead">Date-a-Stranger is built for relaxed, genuine adult conversations—without nagging word filters.</p>
+      <ul class="gate-rules">
+        <li><strong>You must be 18 or older.</strong> Under-18 users are not allowed.</li>
+        <li><strong>Keep it consensual &amp; safe.</strong> Never share passwords, OTPs, or send bKash/Nagad money to strangers.</li>
+        <li><strong>You are in control.</strong> Tap <em>Next</em> twice or <em>Block</em> anytime if the vibe isn't right.</li>
+      </ul>
+      <form id="gate-form">
+        <label class="gate-check">
+          <input type="checkbox" id="gate-age" required>
+          <span>I confirm I am at least <strong>18 years old</strong> and agree to respect my matches.</span>
+        </label>
+        <div class="gate-actions">
+          <button type="button" id="btn-gate-back" class="btn btn-ghost">Back</button>
+          <button type="submit" id="btn-gate-go" class="btn btn-primary">Enter Chat</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 3: CHAT ==================== -->
+  <section id="screen-chat" class="screen screen-chat" aria-label="Chat room" hidden>
+    <div class="chat-shell">
+      <!-- Main Chat Column -->
+      <div class="chat-main glass-card" id="chat-main">
+        <!-- PC Drag-and-Drop Photo Overlay -->
+        <div id="drop-overlay" class="drop-overlay" hidden>
+          <div class="drop-box">
+            <strong>Drop photo to send View-Once</strong>
+            <span>Strips EXIF · Compressed &amp; P2P · Disappears after 10s</span>
+          </div>
+        </div>
+
+        <header class="chat-header">
+          <div class="chat-peer">
+            <div class="peer-avatar" id="peer-avatar" aria-hidden="true">?</div>
+            <div class="peer-meta">
+              <div class="peer-name-row">
+                <strong id="peer-title">Finding someone...</strong>
+                <span class="peer-tag" id="peer-tag" hidden></span>
+                <span class="transport-badge" id="transport-pill" hidden></span>
+              </div>
+              <span class="peer-status" id="peer-status">Connecting to lobby</span>
+            </div>
+          </div>
+
+          <div class="chat-head-actions">
+            <button type="button" id="btn-next" class="btn btn-next" title="Skip to next date (Esc twice)">
+              <span id="btn-next-label">Next</span>
+            </button>
+            <div class="menu-wrap">
+              <button type="button" id="btn-menu" class="icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Chat options" title="Options">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+              </button>
+              <div id="chat-menu" class="dropdown glass-card" role="menu" hidden>
+                <button type="button" class="menu-item" id="menu-sound" role="menuitem" aria-pressed="false">
+                  <span class="mi-label">Sound: off</span>
+                </button>
+                <button type="button" class="menu-item" id="menu-notify" role="menuitem" aria-pressed="false" hidden>
+                  <span class="mi-label">Desktop alerts: off</span>
+                </button>
+                <button type="button" class="menu-item theme-btn" role="menuitem">
+                  <span class="mi-label" id="menu-theme-label">Switch to light mode</span>
+                </button>
+                <button type="button" class="menu-item" id="menu-backup" role="menuitem">
+                  <span class="mi-label">Backup Code (Phone ↔ PC)</span>
+                </button>
+                <button type="button" class="menu-item" id="menu-shortcuts" role="menuitem">
+                  <span class="mi-label">Keyboard shortcuts</span>
+                </button>
+                <div class="menu-sep" role="separator"></div>
+                <button type="button" class="menu-item is-danger" id="menu-report" role="menuitem">
+                  <span class="mi-label">Report &amp; Next</span>
+                </button>
+                <button type="button" class="menu-item is-danger" id="menu-block" role="menuitem">
+                  <span class="mi-label">Block &amp; never match again</span>
+                </button>
+                <button type="button" class="menu-item" id="menu-leave" role="menuitem">
+                  <span class="mi-label">Leave to home</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Slim Connection Banner -->
+        <div id="conn-banner" class="conn-banner" role="status" hidden></div>
+
+        <!-- Non-Blocking Scam Advisory Strip -->
+        <div id="scam-banner" class="scam-banner" role="note" hidden>
+          <span>⚠️ Safety reminder: Never send bKash/Nagad money, recharge, OTPs, or passwords to anyone here.</span>
+          <button type="button" id="btn-scam-dismiss" class="icon-btn icon-sm" aria-label="Dismiss reminder">✕</button>
+        </div>
+
+        <!-- Waiting / Searching Overlay -->
+        <div id="waiting-view" class="waiting-view" hidden>
+          <div class="orbit-loader" aria-hidden="true">
+            <span class="orbit-ring"></span>
+            <span class="orbit-core"></span>
+          </div>
+          <h3 id="waiting-title">Looking for your match...</h3>
+          <p id="waiting-sub">Matching your preferences</p>
+          <div class="waiting-actions">
+            <button type="button" id="btn-expand" class="btn btn-champagne" hidden>Match Anyone Now</button>
+            <button type="button" id="btn-cancel-wait" class="btn btn-ghost">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Messages Stream -->
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <!-- Typing / Recording Indicator -->
+        <div id="typing" class="typing-line" hidden>
+          <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="typing-text">Your date is typing...</span>
+        </div>
+
+        <!-- Ended Quick Bar -->
+        <div id="ended-bar" class="ended-bar" hidden>
+          <p id="ended-text">This chat has ended.</p>
+          <div class="ended-actions">
+            <button type="button" id="btn-new-chat" class="btn btn-primary">Find New Match</button>
+            <button type="button" id="btn-go-home" class="btn btn-ghost">Home</button>
+          </div>
+        </div>
+
+        <!-- Reply Preview Bar -->
+        <div id="reply-bar" class="reply-bar" hidden>
+          <div class="reply-bar-inner">
+            <span class="reply-bar-who" id="reply-who">Replying to Your Date</span>
+            <span class="reply-bar-text" id="reply-text"></span>
+          </div>
+          <button type="button" id="reply-cancel" class="icon-btn icon-sm" aria-label="Cancel reply">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <!-- Conversation Prompts Picker (4 Tabs x 4 Ready Messages) -->
+        <div id="ice-pop" class="ice-pop glass-card" role="dialog" aria-label="Conversation starters" hidden>
+          <div class="ice-pop-head">
+            <span>Conversation Starters</span>
+            <button type="button" id="btn-ice-close" class="icon-btn icon-sm" aria-label="Close prompts">✕</button>
+          </div>
+          <div id="ice-tabs" class="ice-tabs" role="tablist"></div>
+          <div id="ice-list" class="ice-list" role="tabpanel"></div>
+        </div>
+
+        <!-- Voice Note Recording Bar -->
+        <div id="rec-bar" class="rec-bar" role="status" aria-live="polite" hidden>
+          <button type="button" id="btn-rec-cancel" class="icon-btn icon-sm rec-cancel" title="Cancel voice note" aria-label="Cancel voice note">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+          </button>
+          <div class="rec-live">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <strong id="rec-timer">0:00</strong>
+            <div class="rec-meter" id="rec-meter" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <span class="rec-hint" id="rec-hint">Recording...</span>
+          </div>
+          <button type="button" id="btn-rec-send" class="btn-send rec-send" title="Send voice note" aria-label="Send voice note">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </div>
+
+        <!-- Composer -->
+        <form id="composer" class="composer" autocomplete="off">
+          <button type="button" id="btn-ice" class="icon-btn composer-tool" title="Conversation starters (Ctrl+K)" aria-label="Conversation starters" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="14" x2="13" y2="14"/></svg>
+          </button>
+          <button type="button" id="btn-photo" class="icon-btn composer-tool" title="View-once P2P photo (mutual opt-in)" aria-label="Send view-once photo" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+          <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          <button type="button" id="btn-voice" class="icon-btn composer-tool" title="Hold on phone / Click or Ctrl+M on PC to record voice note" aria-label="Record voice note" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8"/></svg>
+          </button>
+          <textarea id="msg-input" rows="1" maxlength="2000" placeholder="Type a message..." aria-label="Type a message" disabled></textarea>
+          <button type="submit" id="btn-send" class="btn-send" aria-label="Send message" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <!-- Desktop Companion Sidebar (visible on PC >= 1080px) -->
+      <aside class="chat-sidebar glass-card" aria-label="Session companion">
+        <div class="side-head">
+          <div class="brand-mark brand-sm" aria-hidden="true">
+            <span class="orb orb-rose"></span>
+            <span class="orb orb-champagne"></span>
+          </div>
+          <div>
+            <strong>Date-a-Stranger</strong>
+            <span class="side-online"><i class="pulse-dot"></i> <span id="side-online-count">—</span> online</span>
+          </div>
+        </div>
+
+        <div class="side-section">
+          <h4>Your Match Filter</h4>
+          <p class="side-prefs" id="side-prefs-text">—</p>
+        </div>
+
+        <div class="side-section">
+          <h4>Conversation Starters</h4>
+          <div class="side-ice-grid">
+            <button type="button" class="ice-chip" data-ice-tab="playful">Playful</button>
+            <button type="button" class="ice-chip" data-ice-tab="deep">Late-Night</button>
+            <button type="button" class="ice-chip" data-ice-tab="wyr">Would You Rather</button>
+            <button type="button" class="ice-chip" data-ice-tab="hottakes">Hot Takes</button>
+          </div>
+        </div>
+
+        <div class="side-section">
+          <div class="side-row-head">
+            <h4>Potential Lovers <span id="side-lovers-count" class="count-pill">0/15</span></h4>
+            <button type="button" class="link-btn" id="btn-backup-side">Backup</button>
+          </div>
+          <div id="side-lovers-list" class="lovers-list is-compact"></div>
+        </div>
+
+        <div class="side-section">
+          <h4>PC Shortcuts</h4>
+          <ul class="shortcut-list">
+            <li><kbd>Enter</kbd><span>Send message</span></li>
+            <li><kbd>Shift</kbd>+<kbd>Enter</kbd><span>New line</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>M</kbd><span>Voice note</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>K</kbd><span>Icebreakers</span></li>
+            <li><kbd>Ctrl</kbd>+<kbd>V</kbd><span>Paste photo</span></li>
+            <li><kbd>Esc</kbd> ×2<span>Skip to Next</span></li>
+            <li><kbd>R</kbd><span>Reply to latest</span></li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Floating Reaction Picker (Shared) -->
+  <div id="react-bar" class="react-bar glass-card" role="toolbar" aria-label="React to message" hidden>
+    <button type="button" data-r="heart" aria-label="Heart">❤️</button>
+    <button type="button" data-r="laugh" aria-label="Laugh">😂</button>
+    <button type="button" data-r="fire" aria-label="Fire">🔥</button>
+    <button type="button" data-r="wow" aria-label="Wow">😮</button>
+    <button type="button" data-r="plead" aria-label="Aww">🥺</button>
+    <button type="button" data-r="like" aria-label="Like">👍</button>
+    <span id="react-unsend-sep" class="react-sep" hidden></span>
+    <button type="button" id="btn-unsend-msg" class="react-unsend" aria-label="Unsend message" hidden>Unsend</button>
+  </div>
+
+  <!-- One-Time Photo Hold-to-View Lightbox -->
+  <dialog id="dlg-photo-view" class="dlg-photo" aria-label="One-time photo">
+    <div class="pv-top">
+      <span class="pv-pill">One-time photo · <strong id="pv-count">10s</strong></span>
+      <button type="button" class="icon-btn icon-sm" data-close aria-label="Close photo">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="pv-track"><i id="pv-bar"></i></div>
+    <div id="pv-stage" class="pv-stage">
+      <canvas id="pv-canvas" aria-label="Protected one-time photo"></canvas>
+      <div id="pv-veil" class="pv-veil">
+        <strong>Press &amp; hold to view</strong>
+        <span>Release anytime to hide</span>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Save / Edit Potential Lover Modal -->
+  <dialog id="dlg-lover-save" class="dlg glass-card" aria-labelledby="dlg-lover-title">
+    <h3 id="dlg-lover-title">💖 Save Potential Lover</h3>
+    <p>Give them a private nickname and a 1-line memory note. Stored only on your device.</p>
+    <form id="lover-save-form" class="dlg-form">
+      <label class="field-lbl">
+        <span>Nickname</span>
+        <input type="text" id="lover-name-input" maxlength="28" placeholder="e.g. Midnight Coffee" required>
+      </label>
+      <label class="field-lbl">
+        <span>1-line memory note (optional)</span>
+        <input type="text" id="lover-note-input" maxlength="90" placeholder="e.g. Loves rainy nights &amp; cha">
+      </label>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 27-Char Backup Code Modal (Cross-Device Phone <-> PC Sync) -->
+  <dialog id="dlg-backup" class="dlg glass-card" aria-labelledby="dlg-backup-title">
+    <h3 id="dlg-backup-title">🔑 27-Char Backup Code</h3>
+    <p>Keep your Potential Lovers safe across Phone &amp; PC with zero account. Copy this code or paste one from your other device.</p>
+    <div class="backup-box">
+      <code id="backup-code-display">—</code>
+      <button type="button" id="btn-copy-backup" class="btn btn-champagne btn-sm">Copy</button>
+    </div>
+    <form id="backup-restore-form" class="dlg-form">
+      <label class="field-lbl">
+        <span>Restore from another device</span>
+        <input type="text" id="backup-restore-input" maxlength="40" placeholder="Paste 27-character code..." autocomplete="off" spellcheck="false">
+      </label>
+      <div class="dlg-actions">
+        <button type="button" class="btn btn-ghost" data-close>Close</button>
+        <button type="submit" class="btn btn-primary">Restore Identity</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Report & Next Modal (Minimal Hard-Floor Categories) -->
+  <dialog id="dlg-report" class="dlg glass-card" aria-labelledby="dlg-report-title">
+    <h3 id="dlg-report-title">Report &amp; Next</h3>
+    <p>We don't police adult flirting, but we take hard-floor safety seriously. Pick a reason:</p>
+    <div class="report-grid" id="report-reasons">
+      <button type="button" class="report-opt" data-reason="underage">🔞 Underage (&lt;18)</button>
+      <button type="button" class="report-opt" data-reason="scam">💸 bKash / Scam / Spam</button>
+      <button type="button" class="report-opt" data-reason="bot">🤖 Bot / Flood</button>
+      <button type="button" class="report-opt" data-reason="harassment">🚫 Severe Harassment</button>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- Block Dialog -->
+  <dialog id="dlg-block" class="dlg glass-card" aria-labelledby="dlg-block-title">
+    <h3 id="dlg-block-title">Block this person?</h3>
+    <p>This chat will end immediately and we won't match you with this device again.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      <button type="button" class="btn btn-danger" id="btn-confirm-block">Block &amp; Next</button>
+    </div>
+  </dialog>
+
+  <!-- Leave Dialog -->
+  <dialog id="dlg-leave" class="dlg glass-card" aria-labelledby="dlg-leave-title">
+    <h3 id="dlg-leave-title">Leave this chat?</h3>
+    <p>Your current conversation will end and won't be saved.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-ghost" data-close>Stay</button>
+      <button type="button" class="btn btn-primary" id="btn-confirm-leave">Leave</button>
+    </div>
+  </dialog>
+
+  <!-- Shortcuts Dialog -->
+  <dialog id="dlg-shortcuts" class="dlg glass-card" aria-labelledby="dlg-sc-title">
+    <h3 id="dlg-sc-title">Keyboard Shortcuts (PC)</h3>
+    <ul class="shortcut-list">
+      <li><kbd>Enter</kbd><span>Send message</span></li>
+      <li><kbd>Shift</kbd>+<kbd>Enter</kbd><span>Insert new line</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>M</kbd><span>Start / send voice note</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>K</kbd><span>Open flirty icebreakers</span></li>
+      <li><kbd>Ctrl</kbd>+<kbd>V</kbd><span>Paste view-once photo (when allowed)</span></li>
+      <li><kbd>Esc</kbd> twice<span>Skip to next stranger</span></li>
+      <li><kbd>R</kbd><span>Reply to latest message (when input unfocused)</span></li>
+    </ul>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-primary" data-close>Got it</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/ws-client.js"></script>
+  <script src="assets/js/rtc-client.js"></script>
+  <script src="assets/js/voice.js"></script>
+  <script src="assets/js/icebreakers.js"></script>
+  <script src="assets/js/photo.js"></script>
+  <script src="assets/js/safety.js"></script>
+  <script src="assets/js/lovers.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
